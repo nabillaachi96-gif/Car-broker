@@ -331,6 +331,7 @@
 <div class="wrap">
   <div class="stats" id="stats"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin:0 0 14px;flex-wrap:wrap;">
+    <button class="btn btn-ghost btn-sm" id="hideStatsBtn">🙈 إخفاء الأرقام</button>
     <button class="btn btn-ghost btn-sm" id="settingsBtn">⚙ إعدادات المكتب</button>
     <button class="btn btn-ghost btn-sm" id="exportBtn">⬇ نسخة احتياطية</button>
     <button class="btn btn-ghost btn-sm" id="importBtn">⬆ استيراد نسخة</button>
@@ -698,6 +699,14 @@ function migrateCar(car){
   }
 }
 
+// Hide/show the four summary figures (preference is remembered on this device)
+let statsHidden = false;
+try{ statsHidden = localStorage.getItem('carbroker_hide_stats') === '1'; }catch(e){}
+function updateHideStatsBtn(){
+  const b = document.getElementById('hideStatsBtn');
+  if(b) b.textContent = statsHidden ? '👁 إظهار الأرقام' : '🙈 إخفاء الأرقام';
+}
+
 function renderStats(){
   let totalProfit = 0, totalDueIn = 0, totalDueOutUSD = 0, totalDueCustomsDZD = 0;
   customers.forEach(c => c.cars.forEach(car => {
@@ -709,12 +718,14 @@ function renderStats(){
       if(r.includesCustoms) totalDueCustomsDZD += r.remainingCustomsDZD;
     }
   }));
+  const show = (n, unit) => statsHidden ? '••••••' : fmt(n, unit);
   document.getElementById('stats').innerHTML = `
-    <div class="stat profit"><div class="num">${fmt(totalProfit,'دج')}</div><div class="lbl">الفائدة الإجمالية</div></div>
-    <div class="stat due-in"><div class="num">${fmt(totalDueIn,'دج')}</div><div class="lbl">متبقي من الزبائن</div></div>
-    <div class="stat due-out"><div class="num">${fmt(totalDueOutUSD,'$')}</div><div class="lbl">متبقي للموردين</div></div>
-    <div class="stat due-out"><div class="num">${fmt(totalDueCustomsDZD,'دج')}</div><div class="lbl">متبقي للجمركة</div></div>
+    <div class="stat profit"><div class="num">${show(totalProfit,'دج')}</div><div class="lbl">الفائدة الإجمالية</div></div>
+    <div class="stat due-in"><div class="num">${show(totalDueIn,'دج')}</div><div class="lbl">متبقي من الزبائن</div></div>
+    <div class="stat due-out"><div class="num">${show(totalDueOutUSD,'$')}</div><div class="lbl">متبقي للموردين</div></div>
+    <div class="stat due-out"><div class="num">${show(totalDueCustomsDZD,'دج')}</div><div class="lbl">متبقي للجمركة</div></div>
   `;
+  updateHideStatsBtn();
 }
 
 function customerTotals(c){
@@ -2114,6 +2125,12 @@ document.getElementById('containerList').addEventListener('click', async (e) => 
     `);
     return;
   }
+});
+
+document.getElementById('hideStatsBtn').addEventListener('click', () => {
+  statsHidden = !statsHidden;
+  try{ localStorage.setItem('carbroker_hide_stats', statsHidden ? '1' : '0'); }catch(e){}
+  renderStats();
 });
 
 (async function init(){
