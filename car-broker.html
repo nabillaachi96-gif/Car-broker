@@ -650,6 +650,73 @@ function syncContainerPayments(k){
   });
 }
 
+/* ---------- Archiving a container ---------- */
+// Who gets archived with it, and who stays (debt / cars elsewhere)
+function containerArchivePlan(k){
+  const seen = new Set(), archive = [], stay = [];
+  liveRefs(k).forEach(r => {
+    if(seen.has(r.customerId)) return;
+    seen.add(r.customerId);
+    const c = customers.find(x=>x.id===r.customerId);
+    if(!c || c.archived) return;
+    const debt = (c.cars||[]).some(car => round2(calcCar(car).remainingCustomerDZD) > 0);
+    const otherPending = (c.cars||[]).some(car => {
+      const ctr = containerForCar(car.id);
+      return !(ctr && (ctr.id === k.id || ctr.archived));
+    });
+    if(debt) stay.push({c, reason:'عليه دين'});
+    else if(otherPending) stay.push({c, reason:'لديه سيارة في حاوية أخرى أو لم تُشحن'});
+    else archive.push(c);
+  });
+  return {archive, stay};
+}
+
+function archiveContainerNow(k){
+  const plan = containerArchivePlan(k);
+  const ts = nowStr();
+  // 1) container price counts as paid -> shipping of every car is paid
+  k.wasPaid = !!k.paid;
+  k.paid = true;
+  syncContainerPayments(k);
+  // 2) everything owed to the seller / customs is considered paid
+  liveRefs(k).forEach(r => {
+    const c = customers.find(x=>x.id===r.customerId);
+    const car = c.cars.find(x=>x.id===r.carId);
+    const res = calcCar(car);
+    if(!car.payments) car.payments = {customer:[],seller:[],shipper:[],customs:[]};
+    const sellerRem = round2(res.remainingSellerUSD);
+    if(sellerRem > 0){
+      if(!Array.isArray(car.payments.seller)) car.payments.seller = [];
+      car.payments.seller.push({amount: sellerRem, datetime: ts, archiveContainerId: k.id});
+    }
+    const customsRem = round2(res.remainingCustomsDZD);
+    if(res.includesCustoms && customsRem > 0){
+      if(!Array.isArray(car.payments.customs)) car.payments.customs = [];
+      car.payments.customs.push({amount: customsRem, datetime: ts, archiveContainerId: k.id});
+    }
+  });
+  // 3) archive the customers who are fully settled
+  plan.archive.forEach(c => { c.archived = true; c.archivedBy = k.id; });
+  k.archived = true;
+  return plan;
+}
+
+function restoreContainerNow(k){
+  customers.forEach(c => {
+    (c.cars||[]).forEach(car => {
+      if(!car.payments) return;
+      ['seller','customs'].forEach(t => {
+        if(Array.isArray(car.payments[t])) car.payments[t] = car.payments[t].filter(p => p.archiveContainerId !== k.id);
+      });
+    });
+    if(c.archivedBy === k.id){ c.archived = false; delete c.archivedBy; }
+  });
+  k.paid = !!k.wasPaid;
+  delete k.wasPaid;
+  syncContainerPayments(k);
+  k.archived = false;
+}
+
 function calcCar(car){
   const payments = car.payments || {customer:[],seller:[],shipper:[],customs:[]};
   const paidByCustomer = sumPayments(payments.customer);
@@ -766,7 +833,7 @@ function renderList(){
     <div class="customer ${isOpen?'open':''}" data-id="${c.id}">
       <div class="customer-head" data-toggle="${c.id}">
         <div class="info">
-          <h3><span class="num-tag">${c.num||''}</span>${escapeHtml(c.name)}</h3>
+          <h3><span class="num-tag">${c.num||''}</span>${escapeHtml(c.name)}${(!c.archived && (c.cars||[]).some(car=>{const ctr=containerForCar(car.id);return ctr&&ctr.archived;}) && customerTotals(c).dueIn>0) ? ' <span class="ctr-tag">حاويته مؤرشفة - بانتظار سداد الدين</span>' : ''}</h3>
           <div class="meta">${escapeHtml(c.location||'')}${c.location&&c.phone?' · ':''}${escapeHtml(c.phone||'')} · ${c.cars.length} ${c.cars.length===1?'سيارة':'سيارات'}</div>
         </div>
         <div class="right">
@@ -1282,7 +1349,7 @@ function openHistoryModal(custId, carId){
   let rows = [];
   ['customer','seller','shipper','customs'].forEach(type => {
     (car.payments[type]||[]).forEach((p, idx) => {
-      rows.push({type, idx, amount:p.amount, datetime:p.datetime, auto:!!p.containerId});
+      rows.push({type, idx, amount:p.amount, datetime:p.datetime, auto:!!(p.containerId || p.archiveContainerId)});
     });
   });
   rows.sort((a,b) => (b.datetime||'').localeCompare(a.datetime||''));
@@ -1956,6 +2023,7 @@ document.getElementById('customerList').addEventListener('click', async (e) => {
     const hasDue = dueIn > 0 || dueOut > 0 || dueCustoms > 0;
     if(hasDue && !confirm('لا تزال هناك مستحقات غير مسددة لهذا الزبون. هل تريد أرشفته رغم ذلك؟')) return;
     c.archived = true;
+    delete c.archivedBy;
     await saveData();
     render();
     updateArchiveToggleLabel();
@@ -1966,6 +2034,7 @@ document.getElementById('customerList').addEventListener('click', async (e) => {
   if(restoreCustomer){
     const c = customers.find(x=>x.id===restoreCustomer.dataset.restoreCustomer);
     c.archived = false;
+    delete c.archivedBy;
     await saveData();
     render();
     updateArchiveToggleLabel();
@@ -2094,9 +2163,16 @@ document.getElementById('containerList').addEventListener('click', async (e) => 
   }
   const archiveBtn = e.target.closest('[data-archive-container]');
   if(archiveBtn){
-    if(!confirm('هل تم تسليم جميع السيارات في هذه الحاوية؟ سيتم نقلها إلى الأرشيف.')) return;
     const k = containers.find(x=>x.id===archiveBtn.dataset.archiveContainer);
-    k.archived = true;
+    const plan = containerArchivePlan(k);
+    let msg = 'هل تم تسليم جميع السيارات في الحاوية ' + (k.number||'') + '؟\n\n';
+    msg += '• كل المستحقات (البائع، الشحن، الجمركة) ستُسجَّل كمدفوعة.\n';
+    msg += plan.archive.length ? '• سيُؤرشف الزبائن: ' + plan.archive.map(c=>c.name).join('، ') + '\n' : '• لن يُؤرشف أي زبون.\n';
+    if(plan.stay.length) msg += '• سيبقون في القائمة: ' + plan.stay.map(x=>x.c.name + ' (' + x.reason + ')').join('، ') + '\n';
+    msg += '\nمتابعة؟';
+    if(!confirm(msg)) return;
+    archiveContainerNow(k);
+    await saveData();
     await saveContainers();
     render();
     updateArchiveToggleLabel();
@@ -2106,7 +2182,8 @@ document.getElementById('containerList').addEventListener('click', async (e) => 
   const restoreBtn = e.target.closest('[data-restore-container]');
   if(restoreBtn){
     const k = containers.find(x=>x.id===restoreBtn.dataset.restoreContainer);
-    k.archived = false;
+    restoreContainerNow(k);
+    await saveData();
     await saveContainers();
     render();
     updateArchiveToggleLabel();
