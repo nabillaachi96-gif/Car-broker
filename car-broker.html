@@ -256,6 +256,8 @@
   .customer-chip{background:var(--gold-light);color:var(--gold);font-size:12px;padding:4px 10px;border-radius:999px;font-weight:600;}
   .badge.archived{background:var(--border);color:var(--muted);}
 
+  .vessel-tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;margin-right:6px;vertical-align:middle;color:#fff;}
+  .container-card.has-vessel{border-left-width:6px;border-left-style:solid;}
   #printArea{display:none;}
   @media print{
     @page{ margin:10mm 10mm; }
@@ -1086,6 +1088,7 @@ function printContainerManifest(containerId){
         </div>
         <div class="manifest-meta">
           <b>Container N°:</b> ${escapeHtml(k.number||'-')}<br>
+          ${k.vessel ? `<b>Vessel:</b> ${escapeHtml(k.vessel)}<br>` : ''}
           ${k.expectedDate ? `<b>ETA:</b> ${escapeHtml(k.expectedDate)}<br>` : ''}
           <b>Date:</b> ${today}
         </div>
@@ -1548,6 +1551,7 @@ function containerFormHtml(existing){
       <div class="field"><label>سعر الدولار المرجعي (دج)</label><input type="number" id="f_containerRate" value="${k.rate||''}"></div>
     </div>
     <div id="containerSharePreview" style="font-size:13px;color:var(--navy);background:#f7f8fa;border-radius:10px;padding:8px 12px;margin-bottom:12px;"></div>
+    <div class="field"><label>اسم السفينة</label><input id="f_containerVessel" list="vesselList" value="${escapeHtml(k.vessel||'')}" placeholder="مثال: MSC AURORA"><datalist id="vesselList">${Array.from(new Set(containers.map(c=>(c.vessel||'').trim()).filter(Boolean))).map(v=>`<option value="${escapeHtml(v)}">`).join('')}</datalist></div>
     <div class="field"><label>التاريخ المتوقع للوصول</label><input type="date" id="f_containerDate" value="${k.expectedDate||''}"></div>
     <div class="field">
       <label>السيارات في هذه الحاوية</label>
@@ -1586,17 +1590,27 @@ function readContainerForm(){
     price: parseFloat(document.getElementById('f_containerPrice').value)||0,
     rate: parseFloat(document.getElementById('f_containerRate').value)||0,
     expectedDate: document.getElementById('f_containerDate').value,
+    vessel: document.getElementById('f_containerVessel').value.trim(),
     notes: document.getElementById('f_containerNotes').value.trim(),
     paid: document.getElementById('f_containerPaid').checked,
     carRefs: carRefs
   };
 }
 
+const VESSEL_COLORS = ['#2563EB','#9333EA','#0D9488','#D97706','#DB2777','#4F46E5','#65A30D','#0891B2','#B45309','#7C3AED'];
+function vesselKey(n){ return String(n||'').trim().toLowerCase().replace(/\s+/g,' '); }
+function vesselColor(n){
+  const key = vesselKey(n); if(!key) return null;
+  const names = [];
+  containers.forEach(k => { const v = vesselKey(k.vessel); if(v && !names.includes(v)) names.push(v); });
+  names.sort();
+  return VESSEL_COLORS[names.indexOf(key) % VESSEL_COLORS.length];
+}
 function renderContainerList(){
   const q = document.getElementById('searchBox').value.trim().toLowerCase();
   const list = document.getElementById('containerList');
   const pool = containers.filter(k => !!k.archived === containerArchiveView);
-  const filtered = pool.filter(k => !q || (k.number||'').toLowerCase().includes(q) || String(k.num||'') === q.replace('#',''));
+  const filtered = pool.filter(k => !q || (k.number||'').toLowerCase().includes(q) || (k.vessel||'').toLowerCase().includes(q) || String(k.num||'') === q.replace('#',''));
 
   if(pool.length === 0){
     list.innerHTML = containerArchiveView
@@ -1618,10 +1632,11 @@ function renderContainerList(){
       return c.name + (label ? ' - ' + label : '');
     }).filter(Boolean);
     return `
-    <div class="container-card ${k.paid?'paid':'unpaid'} ${openContainerId===k.id?'open':''}">
+    <div class="container-card ${k.paid?'paid':'unpaid'} ${k.vessel?'has-vessel':''} ${openContainerId===k.id?'open':''}" ${k.vessel?`style="border-left-color:${vesselColor(k.vessel)}"`:''}>
       <div class="container-head" data-toggle-container="${k.id}">
         <div>
           <h3 style="margin:0;font-size:15.5px;"><span class="num-tag">${k.num||''}</span>📦 ${escapeHtml(k.number||'بدون رقم')}</h3>
+          ${k.vessel ? `<div style="margin-top:4px;"><span class="vessel-tag" style="background:${vesselColor(k.vessel)}">🚢 ${escapeHtml(k.vessel)}</span></div>` : ''}
           <div style="font-size:12.5px;color:var(--muted);margin-top:3px;">${k.expectedDate ? 'الوصول المتوقع: '+escapeHtml(k.expectedDate) : ''}${k.archived ? ' · <span style="color:var(--muted);font-weight:600;">مؤرشفة</span>' : ''}</div>
         </div>
         <div class="right">
@@ -1685,7 +1700,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.getElementById('customerList').style.display = viewMode==='customers' ? '' : 'none';
     document.getElementById('containerList').style.display = viewMode==='containers' ? '' : 'none';
     document.getElementById('mainAddBtn').textContent = viewMode==='customers' ? '+ زبون جديد' : '+ حاوية جديدة';
-    document.getElementById('searchBox').placeholder = viewMode==='customers' ? 'ابحث بالاسم أو الهاتف...' : 'ابحث برقم الحاوية...';
+    document.getElementById('searchBox').placeholder = viewMode==='customers' ? 'ابحث بالاسم أو الهاتف...' : 'ابحث برقم الحاوية أو السفينة...';
     document.getElementById('searchBox').value = '';
     updateArchiveToggleLabel();
     render();
