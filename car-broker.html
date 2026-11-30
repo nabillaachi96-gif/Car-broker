@@ -1,6 +1,21 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<script>
+(function(){
+  function show(msg){
+    var d=document.getElementById('__err');
+    if(!d){ d=document.createElement('div'); d.id='__err';
+      d.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#C1553A;color:#fff;padding:12px 14px;font:14px/1.6 sans-serif;direction:rtl;text-align:right;max-height:50vh;overflow:auto;';
+      (document.body||document.documentElement).appendChild(d); }
+    d.innerHTML+= '<div>'+msg+'</div>';
+  }
+  window.__showErr=show;
+  window.addEventListener('error',function(e){ show('⚠ خطأ في التطبيق: '+(e.message||'')+' (سطر '+(e.lineno||'?')+')'); });
+  window.addEventListener('unhandledrejection',function(e){ show('⚠ خطأ: '+((e.reason&&e.reason.message)||e.reason)); });
+  setTimeout(function(){ if(!window.__appLoaded) show('⚠ لم يكتمل تحميل التطبيق. غالبًا الملف ناقص أو تالف عند الرفع — أعد رفع car-broker.html كاملًا (حجمه الصحيح حوالي 106 كيلوبايت).'); }, 4000);
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>دفتر السيارات</title>
@@ -2200,26 +2215,4 @@ document.getElementById('containerList').addEventListener('click', async (e) => 
     showToast(k.paid ? 'تم تسجيل الدفع' : 'تم إلغاء حالة الدفع');
     return;
   }
-  const docsBtn = e.target.closest('[data-docs-container]');
-  if(docsBtn){
-    await exportContainerDocs(docsBtn.dataset.docsContainer);
-    return;
-  }
-  const printBtn = e.target.closest('[data-print-container]');
-  if(printBtn){
-    printContainerManifest(printBtn.dataset.printContainer);
-    return;
-  }
-  const editBtn = e.target.closest('[data-edit-container]');
-  if(editBtn){
-    const k = containers.find(x=>x.id===editBtn.dataset.editContainer);
-    openModal(containerFormHtml(k));
-    return;
-  }
-  const archiveBtn = e.target.closest('[data-archive-container]');
-  if(archiveBtn){
-    const k = containers.find(x=>x.id===archiveBtn.dataset.archiveContainer);
-    const plan = containerArchivePlan(k);
-    let msg = 'هل تم تسليم جميع السيارات في الحاوية ' + (k.number||'') + '؟\n\n';
-    msg += '• كل المستحقات (البائع، الشحن، الجمركة) ستُسجَّل كمدفوعة.\n';
-    msg += plan.archive.length ? '• سيُؤرشف الزبائن: ' + plan.archive.map(c=>c.name
+ 
