@@ -257,6 +257,11 @@
   .badge.archived{background:var(--border);color:var(--muted);}
 
   .vessel-tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;margin-right:6px;vertical-align:middle;color:#fff;}
+  .container-card{padding:9px 14px !important;margin-bottom:8px !important;}
+  .container-card .container-head h3{font-size:14.5px !important;}
+  .container-card .num-tag{font-size:11px;padding:0 6px;margin-left:6px;}
+  .vessel-tag{font-size:10.5px !important;padding:1px 7px !important;margin-right:0 !important;}
+  .container-card.open .container-body{margin-top:8px;padding-top:8px;}
   .container-card.has-vessel{border-left-width:6px;border-left-style:solid;}
   #printArea{display:none;}
   @media print{
@@ -1606,6 +1611,17 @@ function vesselColor(n){
   names.sort();
   return VESSEL_COLORS[names.indexOf(key) % VESSEL_COLORS.length];
 }
+function daysLeftText(dateStr){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr||'');
+  if(!m) return '';
+  const now = new Date();
+  const d = Math.round((Date.UTC(+m[1],+m[2]-1,+m[3]) - Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
+  if(d > 1) return 'باقي '+d+' يوم';
+  if(d === 1) return 'باقي يوم واحد (غدًا)';
+  if(d === 0) return 'تصل اليوم';
+  if(d === -1) return 'تأخرت يومًا';
+  return 'تأخرت '+(-d)+' يوم';
+}
 function renderContainerList(){
   const q = document.getElementById('searchBox').value.trim().toLowerCase();
   const list = document.getElementById('containerList');
@@ -1635,9 +1651,8 @@ function renderContainerList(){
     <div class="container-card ${k.paid?'paid':'unpaid'} ${k.vessel?'has-vessel':''} ${openContainerId===k.id?'open':''}" ${k.vessel?`style="border-left-color:${vesselColor(k.vessel)}"`:''}>
       <div class="container-head" data-toggle-container="${k.id}">
         <div>
-          <h3 style="margin:0;font-size:15.5px;"><span class="num-tag">${k.num||''}</span>📦 ${escapeHtml(k.number||'بدون رقم')}</h3>
-          ${k.vessel ? `<div style="margin-top:4px;"><span class="vessel-tag" style="background:${vesselColor(k.vessel)}">🚢 ${escapeHtml(k.vessel)}</span></div>` : ''}
-          <div style="font-size:12.5px;color:var(--muted);margin-top:3px;">${k.expectedDate ? 'الوصول المتوقع: '+escapeHtml(k.expectedDate) : ''}${k.archived ? ' · <span style="color:var(--muted);font-weight:600;">مؤرشفة</span>' : ''}</div>
+          <h3 style="margin:0;font-size:15.5px;"><span class="num-tag">${k.num||''}</span>📦 ${escapeHtml(k.number||'بدون رقم')}${k.vessel ? ` <span class="vessel-tag" style="margin-right:6px;background:${vesselColor(k.vessel)}">🚢 ${escapeHtml(k.vessel)}</span>` : ''}</h3>
+                    <div style="font-size:12px;color:var(--muted);margin-top:2px;line-height:1.7;">${k.expectedDate ? 'الوصول المتوقع: '+escapeHtml(k.expectedDate)+(k.archived?'':' <b style="color:var(--navy);">· '+daysLeftText(k.expectedDate)+'</b>') : ''}${k.archived ? ' · <span style="color:var(--muted);font-weight:600;">مؤرشفة</span>' : ''}</div>
         </div>
         <div class="right">
           <div style="font-weight:700;color:var(--gold);font-size:14px;white-space:nowrap;">${fmt(k.price,'$')}</div>
@@ -1924,14 +1939,29 @@ document.getElementById('modalBody').addEventListener('click', async (e) => {
     const number = document.getElementById('f_containerNumber').value.trim();
     if(!number){ showToast('الرجاء إدخال رقم الحاوية'); return; }
     const data = readContainerForm();
+    let syncedCount = 0;
     if(e.target.dataset.editing){
       const idx = containers.findIndex(x=>x.id===e.target.dataset.editing);
+      const oldDate = containers[idx].expectedDate || '';
       containers[idx] = {...containers[idx], ...data};
+      if(data.vessel && data.expectedDate && data.expectedDate !== oldDate){
+        containers.forEach((o,i) => {
+          if(i!==idx && !o.archived && vesselKey(o.vessel)===vesselKey(data.vessel) && o.expectedDate !== data.expectedDate){ o.expectedDate = data.expectedDate; syncedCount++; }
+        });
+      }
     } else {
       data.id = uid();
       data.num = nextNum(containers);
       data.archived = false;
       data.dateAdded = nowStr();
+      if(data.vessel){
+        if(data.expectedDate){
+          containers.forEach(o => { if(!o.archived && vesselKey(o.vessel)===vesselKey(data.vessel) && o.expectedDate !== data.expectedDate){ o.expectedDate = data.expectedDate; syncedCount++; } });
+        } else {
+          const sib = containers.find(o => !o.archived && o.expectedDate && vesselKey(o.vessel)===vesselKey(data.vessel));
+          if(sib) data.expectedDate = sib.expectedDate;
+        }
+      }
       containers.push(data);
     }
     const savedK = containers.find(x=>x.id === (e.target.dataset.editing || data.id));
@@ -1941,7 +1971,7 @@ document.getElementById('modalBody').addEventListener('click', async (e) => {
     closeModal();
     render();
     updateArchiveToggleLabel();
-    showToast('تم الحفظ');
+    showToast(syncedCount ? `تم الحفظ — وتحديث تاريخ ${syncedCount} حاوية أخرى بنفس السفينة` : 'تم الحفظ');
   }
 
   if(e.target.id === 'confirmDeleteContainer'){
@@ -2192,53 +2222,4 @@ document.getElementById('containerList').addEventListener('click', async (e) => 
     render();
     updateArchiveToggleLabel();
     showToast('تم أرشفة الحاوية');
-    return;
-  }
-  const restoreBtn = e.target.closest('[data-restore-container]');
-  if(restoreBtn){
-    const k = containers.find(x=>x.id===restoreBtn.dataset.restoreContainer);
-    restoreContainerNow(k);
-    await saveData();
-    await saveContainers();
-    render();
-    updateArchiveToggleLabel();
-    showToast('تمت استعادة الحاوية');
-    return;
-  }
-  const deleteBtn = e.target.closest('[data-delete-container]');
-  if(deleteBtn){
-    const containerId = deleteBtn.dataset.deleteContainer;
-    openModal(`
-      <h2>تأكيد الحذف</h2>
-      <p>هل أنت متأكد من حذف هذه الحاوية؟ لا يمكن التراجع عن هذا الإجراء.</p>
-      <div class="modal-actions">
-        <button class="btn btn-danger-ghost btn-block" id="confirmDeleteContainer" data-container="${containerId}">نعم، احذف</button>
-      </div>
-    `);
-    return;
-  }
-});
-
-document.getElementById('hideStatsBtn').addEventListener('click', () => {
-  statsHidden = !statsHidden;
-  try{ localStorage.setItem('carbroker_hide_stats', statsHidden ? '1' : '0'); }catch(e){}
-  renderStats();
-});
-
-(async function init(){
-  await loadSettings();
-  await loadData();
-  await loadContainers();
-  updateArchiveToggleLabel();
-  render();
-})();
-
-if('serviceWorker' in navigator){
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(()=>{ /* not available over file:// - fine, app still works */ });
-  });
-}
-
-</script>
-</body>
-</html>
+    return
