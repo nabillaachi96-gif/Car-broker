@@ -1639,6 +1639,16 @@ function renderContainerList(){
     return;
   }
 
+  // Sort by arrival date: nearest first (archive: latest first); no date goes last
+  filtered.sort((a,b) => {
+    const da = a.expectedDate||'', db = b.expectedDate||'';
+    if(!da && !db) return (a.num||0)-(b.num||0);
+    if(!da) return 1;
+    if(!db) return -1;
+    if(da !== db) return containerArchiveView ? db.localeCompare(da) : da.localeCompare(db);
+    return (a.num||0)-(b.num||0);
+  });
+
   list.innerHTML = filtered.map(k => {
     const names = (k.carRefs||[]).map(r => {
       const c = customers.find(x=>x.id===r.customerId);
@@ -2212,14 +2222,4 @@ document.getElementById('containerList').addEventListener('click', async (e) => 
     const plan = containerArchivePlan(k);
     let msg = 'هل تم تسليم جميع السيارات في الحاوية ' + (k.number||'') + '؟\n\n';
     msg += '• كل المستحقات (البائع، الشحن، الجمركة) ستُسجَّل كمدفوعة.\n';
-    msg += plan.archive.length ? '• سيُؤرشف الزبائن: ' + plan.archive.map(c=>c.name).join('، ') + '\n' : '• لن يُؤرشف أي زبون.\n';
-    if(plan.stay.length) msg += '• سيبقون في القائمة: ' + plan.stay.map(x=>x.c.name + ' (' + x.reason + ')').join('، ') + '\n';
-    msg += '\nمتابعة؟';
-    if(!confirm(msg)) return;
-    archiveContainerNow(k);
-    await saveData();
-    await saveContainers();
-    render();
-    updateArchiveToggleLabel();
-    showToast('تم أرشفة الحاوية');
-    return
+    msg += plan.archive.length ? '• سيُؤرشف الزبائن: ' + plan.archive.map(c=>c.name
