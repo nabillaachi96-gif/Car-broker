@@ -13,7 +13,7 @@ d.innerHTML+= '<div>'+msg+'</div>';
 window.__showErr=show;
 window.addEventListener('error',function(e){ show('⚠ خطأ في التطبيق: '+(e.message||'')+' (سطر '+(e.lineno||'?')+')'); });
 window.addEventListener('unhandledrejection',function(e){ show('⚠ خطأ: '+((e.reason&&e.reason.message)||e.reason)); });
-setTimeout(function(){ var miss=[]; if(!window.__p1) miss.push('cloud.js'); if(!window.__p2) miss.push('app.js'); if(miss.length) show('⚠ ملف ناقص أو لم يُرفع: '+miss.join(' ، ')+' — ارفعه بجانب car-broker.html بنفس الاسم تمامًا'); else if(!window.__appLoaded && !window.__cloudWait) show('⚠ لم يكتمل تحميل التطبيق. غالبًا ملف ناقص أو تالف عند الرفع — أعد رفعه كاملًا.'); }, 6000);
+setTimeout(function(){ var miss=[]; if(!window.__p1) miss.push('cloud.js'); if(!window.__p2) miss.push('app.js'); if(window.__p2 && window.__appVer!==5) show('⚠ ملف app.js قديم (نسخة '+(window.__appVer||'?')+') — ارفع app.js الجديد ثم افتح car-broker.html?v=6'); else if(miss.length) show('⚠ ملف ناقص أو لم يُرفع: '+miss.join(' ، ')+' — ارفعه بجانب car-broker.html بنفس الاسم تمامًا'); else if(!window.__appLoaded && !window.__cloudWait) show('⚠ لم يكتمل تحميل التطبيق. غالبًا ملف ناقص أو تالف عند الرفع — أعد رفعه كاملًا.'); }, 6000);
 })();
 </script>
 <meta charset="UTF-8">
@@ -366,7 +366,7 @@ table.manifest-table tr:nth-child(even) td{background:#FAFBFC;}
 </div>
 <div id="printArea"></div>
 <div class="toast" id="toast"></div>
-<script src="cloud.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="cloud.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

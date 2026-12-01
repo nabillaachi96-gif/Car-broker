@@ -1,5 +1,5 @@
-const CACHE_NAME = 'carbroker-cache-v2';
-const APP_SHELL = ['./car-broker.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'carbroker-cache-v13';
+const APP_SHELL = ['./car-broker.html', './app.js', './cloud.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -18,13 +18,15 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Network-first: always try to get the latest version. Falls back to the
-  // cached copy only when there is no internet connection.
+  if(event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  // never intercept Firebase / Google API traffic
+  if(url.hostname.endsWith('googleapis.com') || url.hostname.endsWith('firebaseio.com') || url.hostname.endsWith('google.com') || url.hostname.endsWith('firebaseapp.com')) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
         const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(()=>{});
         return response;
       })
       .catch(() => caches.match(event.request))
