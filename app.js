@@ -487,7 +487,7 @@ return `
 </div>
 <div class="rows">
 <div class="row-item"><div class="k">${stock?'السعر المتوقع للبيع (يشمل الشحن)':'السعر الإجمالي للزبون (يشمل الشحن)'}</div><div class="v">${fmt(r.customerPriceDZD,'دج')}</div></div>
-${stock ? '' : `<div class="row-item"><div class="k">دفع الزبون</div><div class="v green">${fmt(r.paidByCustomer,'دج')}</div></div>
+${stock ? `<div class="row-item"><div class="k">السعر يشمل الجمركة؟</div><div class="v">${car.includesCustoms?'نعم':'لا'}</div></div>` : `<div class="row-item"><div class="k">دفع الزبون</div><div class="v green">${fmt(r.paidByCustomer,'دج')}</div></div>
 <div class="row-item"><div class="k">المتبقي على الزبون</div><div class="v ${r.remainingCustomerDZD>0?'coral':'green'}">${fmt(r.remainingCustomerDZD,'دج')}</div></div>`}
 <div class="row-item ownerOnly"><div class="k">تكلفة السيارة الفعلية</div><div class="v">${fmt(r.carCostActual,'$')}</div></div>
 <div class="row-item ownerOnly"><div class="k">سعر صرف السيارة</div><div class="v">${fmt(r.carRate,'دج/$')}</div></div>
@@ -501,7 +501,7 @@ ${r.includesCustoms ? `
 <div class="row-item ownerOnly"><div class="k">المتبقي للجمركة</div><div class="v ${r.remainingCustomsDZD>0?'coral':'green'}">${fmt(r.remainingCustomsDZD,'دج')}</div></div>
 ` : ''}
 </div>
-${car.notes ? `<div class="notes">${escapeHtml(car.notes)}</div>` : ''}
+${car.notes && !(stock && isSup()) ? `<div class="notes">${escapeHtml(car.notes)}</div>` : ''}
 ${archived ? '' : `
 <div class="car-actions">
 ${stock ? `<button class="btn btn-gold btn-sm" data-stock-assign="${car.id}">👤 تعيين زبون</button>
@@ -509,7 +509,7 @@ ${stock ? `<button class="btn btn-gold btn-sm" data-stock-assign="${car.id}">�
 <button class="btn btn-ghost btn-sm ownerOnly" data-add-payment="${customerId}|${car.id}|seller">+ دفعة للبائع</button>
 <button class="btn btn-ghost btn-sm ownerOnly" data-add-payment="${customerId}|${car.id}|shipper">+ دفعة للشحن</button>
 ${r.includesCustoms ? `<button class="btn btn-ghost btn-sm ownerOnly" data-add-payment="${customerId}|${car.id}|customs">+ دفعة للجمركة</button>` : ''}
-<button class="btn btn-ghost btn-sm" data-history="${customerId}|${car.id}">سجل الدفعات</button>
+<button class="btn btn-ghost btn-sm ${stock?'ownerOnly':''}" data-history="${customerId}|${car.id}">سجل الدفعات</button>
 ${stock ? '' : `<button class="btn btn-gold btn-sm" data-print="${customerId}|${car.id}">🖨 طباعة الفاتورة</button>`}
 <button class="btn btn-ghost btn-sm ${stock?'ownerOnly':''}" data-edit-car="${customerId}|${car.id}">تعديل</button>
 <button class="btn btn-danger-ghost btn-sm ownerOnly" data-delete-car="${customerId}|${car.id}">حذف</button>
@@ -522,6 +522,7 @@ const d = document.createElement('div');
 d.textContent = s || '';
 return d.innerHTML;
 }
+let openStockId = null;
 function stockLabel(car){ return [car.makeType, car.category].filter(Boolean).join(' - ') || 'سيارة بدون تفاصيل'; }
 function renderStock(){
 const q = document.getElementById('searchBox').value.trim().toLowerCase();
@@ -536,7 +537,7 @@ return;
 let capital = 0, rem = 0;
 all.forEach(car => { const r = calcCar(car); capital += r.carCostActual; rem += r.remainingSellerUSD + r.remainingShipperUSD; });
 list.innerHTML = `<div class="ownerOnly" style="font-size:13px;color:var(--navy);background:#fff;border-radius:12px;padding:10px 14px;margin-bottom:10px;box-shadow:0 2px 10px rgba(22,40,61,.07);">🚙 ${all.length} ${all.length===1?'سيارة':'سيارات'} · رأس المال: <b>${fmt(capital,'$')}</b> · متبقي للموردين: <b>${fmt(rem,'$')}</b></div>`
-+ (cars.length ? cars.map(car => `<div class="customer open" style="padding:0;"><div class="cars" style="display:block;border-top:0;">${renderCar(STOCK_ID, car, false)}</div></div>`).join('') : `<div class="empty">لا توجد نتائج مطابقة</div>`);
++ (cars.length ? cars.map(car => { const ctr = containerForCar(car.id); return `<div class="customer ${openStockId===car.id?'open':''}"><div class="customer-head" data-toggle-stock="${car.id}"><div class="info"><h3>${escapeHtml(stockLabel(car))}</h3><div class="meta">${ctr ? '📦 '+escapeHtml(ctr.number||'حاوية') : 'غير مشحونة'}</div></div><div class="right"><span class="chev">▾</span></div></div><div class="cars">${renderCar(STOCK_ID, car, false)}</div></div>`; }).join('') : `<div class="empty">لا توجد نتائج مطابقة</div>`);
 }
 function render(){
 renderStats();
@@ -1276,7 +1277,7 @@ return date + ' ' + time;
 }
 document.getElementById('mainAddBtn').addEventListener('click', () => {
 if(viewMode === 'containers') openModal(containerFormHtml(null));
-else if(viewMode === 'stock'){ getStock(true); openModal(`<h2>سيارة جديدة للمخزون</h2>${carFormFields()}<div class="modal-actions"><button class="btn btn-primary btn-block" id="saveCar" data-customer="${STOCK_ID}">إضافة للمخزون</button></div>`); }
+else if(viewMode === 'stock'){ getStock(true); openModal(`<h2>سيارة جديدة للمخزون</h2>${carFormFields()}<div class="field"><label>عدد السيارات من هذا النوع</label><input type="number" id="f_stockQty" value="1" min="1" max="50"></div><div class="modal-actions"><button class="btn btn-primary btn-block" id="saveCar" data-customer="${STOCK_ID}">إضافة للمخزون</button></div>`); }
 else openModal(customerFormHtml(null));
 });
 document.getElementById('searchBox').addEventListener('input', () => {
@@ -1443,9 +1444,15 @@ if(carId){
 const idx = c.cars.findIndex(x=>x.id===carId);
 c.cars[idx] = {...c.cars[idx], ...carData};
 } else {
-carData.id = uid();
-carData.dateAdded = nowStr();
-c.cars.push(carData);
+const qtyEl = document.getElementById('f_stockQty');
+const qty = (custId===STOCK_ID && qtyEl) ? Math.min(50, Math.max(1, parseInt(qtyEl.value)||1)) : 1;
+const stamp = nowStr();
+for(let i=0;i<qty;i++){
+const cd = JSON.parse(JSON.stringify(carData));
+cd.id = uid(); cd.dateAdded = stamp;
+c.cars.push(cd);
+}
+if(qty>1) showToast('تمت إضافة '+qty+' سيارات');
 }
 openCustomerId = custId;
 await saveData();
@@ -1618,6 +1625,8 @@ showToast('تم حذف الحاوية');
 }
 });
 async function listClick(e){
+const tgS = e.target.closest('[data-toggle-stock]');
+if(tgS){ const id = tgS.dataset.toggleStock; openStockId = openStockId===id ? null : id; renderStock(); return; }
 const stCtr = e.target.closest('[data-stock-container]');
 if(stCtr){
 const carId = stCtr.dataset.stockContainer;
@@ -1962,5 +1971,5 @@ if(n-last<2000){ last=0; history.go(-2); return; }
 last=n; toast('اضغط مرة أخرى للخروج');
 });
 })();
-window.__appVer = 5;
+window.__appVer = 7;
 window.__p2 = true;
