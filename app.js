@@ -1201,7 +1201,7 @@ function renderContainerList(){
 const q = document.getElementById('searchBox').value.trim().toLowerCase();
 const list = document.getElementById('containerList');
 const pool = containers.filter(k => !!k.archived === containerArchiveView);
-const filtered = pool.filter(k => !q || (k.number||'').toLowerCase().includes(q) || (k.vessel||'').toLowerCase().includes(q) || (k.destination||'').toLowerCase().includes(q) || String(k.num||'') === q.replace('#',''));
+const filtered = pool.filter(k => !q || (k.number||'').toLowerCase().includes(q) || (k.vessel||'').toLowerCase().includes(q) || (k.destination||'').toLowerCase().includes(q) || String(k.num||'') === q.replace('#','') || (k.carRefs||[]).some(r => { const c = customers.find(x=>x.id===r.customerId); return c && !c.isStock && ((c.name||'').toLowerCase().includes(q) || (c.phone||'').includes(q)); }));
 if(pool.length === 0){
 list.innerHTML = containerArchiveView
 ? `<div class="empty"><div class="big">📦</div>لا توجد حاويات في الأرشيف</div>`
@@ -1294,7 +1294,7 @@ document.getElementById('containerList').style.display = viewMode==='containers'
 document.getElementById('stockList').style.display = viewMode==='stock' ? '' : 'none';
 document.getElementById('mainAddBtn').textContent = viewMode==='customers' ? '+ زبون جديد' : viewMode==='stock' ? '+ سيارة للمخزون' : '+ حاوية جديدة';
 document.getElementById('mainAddBtn').classList.toggle('ownerOnly', viewMode==='stock');
-document.getElementById('searchBox').placeholder = viewMode==='customers' ? 'ابحث بالاسم أو الهاتف...' : viewMode==='stock' ? 'ابحث بنوع السيارة...' : 'ابحث برقم الحاوية أو السفينة أو الوجهة...';
+document.getElementById('searchBox').placeholder = viewMode==='customers' ? 'ابحث بالاسم أو الهاتف...' : viewMode==='stock' ? 'ابحث بنوع السيارة...' : 'ابحث برقم الحاوية أو السفينة أو الوجهة أو الزبون...';
 document.getElementById('searchBox').value = '';
 updateArchiveToggleLabel();
 render();
@@ -1971,5 +1971,5 @@ if(n-last<2000){ last=0; history.go(-2); return; }
 last=n; toast('اضغط مرة أخرى للخروج');
 });
 })();
-window.__appVer = 7;
+window.__appVer = 8;
 window.__p2 = true;
