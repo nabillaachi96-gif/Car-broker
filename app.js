@@ -1822,4 +1822,28 @@ window.addEventListener('load', () => {
 navigator.serviceWorker.register('sw.js').catch(()=>{ /* not available over file:// - fine, app still works */ });
 });
 }
+(function(){
+const mb = document.getElementById('menuBtn'), mp = document.getElementById('menuPanel');
+mb.addEventListener('click', e => { e.stopPropagation(); mp.classList.toggle('show'); });
+document.addEventListener('click', e => { if(!mp.contains(e.target) && e.target !== mb) mp.classList.remove('show'); });
+mp.addEventListener('click', e => { if(e.target.closest('button')) mp.classList.remove('show'); });
+})();
+(function(){
+const ov=document.getElementById('overlay'), mp=document.getElementById('menuPanel');
+let last=0, t=null;
+function toast(m){
+if(!t){ t=document.createElement('div'); t.style.cssText='position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:rgba(20,28,38,.92);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:999;transition:opacity .3s;pointer-events:none'; document.body.appendChild(t); }
+t.textContent=m; t.style.opacity='1'; clearTimeout(t._h); t._h=setTimeout(()=>{t.style.opacity='0';},1800);
+}
+try{ history.replaceState({cb:0},''); history.pushState({cb:1},''); }catch(e){ return; }
+window.addEventListener('popstate', () => {
+if(history.state && history.state.cb===1) return;
+history.pushState({cb:1},'');
+if(ov.classList.contains('show')){ closeModal(); return; }
+if(mp.classList.contains('show')){ mp.classList.remove('show'); return; }
+const n=Date.now();
+if(n-last<2000){ last=0; history.go(-2); return; }
+last=n; toast('اضغط مرة أخرى للخروج');
+});
+})();
 window.__p2 = true;
