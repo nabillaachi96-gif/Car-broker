@@ -13,7 +13,7 @@ d.innerHTML+= '<div>'+msg+'</div>';
 window.__showErr=show;
 window.addEventListener('error',function(e){ show('⚠ خطأ في التطبيق: '+(e.message||'')+' (سطر '+(e.lineno||'?')+')'); });
 window.addEventListener('unhandledrejection',function(e){ show('⚠ خطأ: '+((e.reason&&e.reason.message)||e.reason)); });
-setTimeout(function(){ var miss=[]; if(!window.__p1) miss.push('cloud.js'); if(!window.__p2) miss.push('app.js'); if(window.__p2 && window.__appVer!==8) show('⚠ ملف app.js قديم (نسخة '+(window.__appVer||'?')+') — ارفع app.js الجديد ثم افتح car-broker.html?v=6'); else if(miss.length) show('⚠ ملف ناقص أو لم يُرفع: '+miss.join(' ، ')+' — ارفعه بجانب car-broker.html بنفس الاسم تمامًا'); else if(!window.__appLoaded && !window.__cloudWait) show('⚠ لم يكتمل تحميل التطبيق. غالبًا ملف ناقص أو تالف عند الرفع — أعد رفعه كاملًا.'); }, 6000);
+setTimeout(function(){ var miss=[]; if(!window.__p1) miss.push('cloud.js'); if(!window.__p2) miss.push('app.js'); if(window.__p2 && window.__appVer!==9) show('⚠ ملف app.js قديم (نسخة '+(window.__appVer||'?')+') — ارفع app.js الجديد ثم افتح car-broker.html?v=6'); else if(miss.length) show('⚠ ملف ناقص أو لم يُرفع: '+miss.join(' ، ')+' — ارفعه بجانب car-broker.html بنفس الاسم تمامًا'); else if(!window.__appLoaded && !window.__cloudWait) show('⚠ لم يكتمل تحميل التطبيق. غالبًا ملف ناقص أو تالف عند الرفع — أعد رفعه كاملًا.'); }, 6000);
 })();
 </script>
 <meta charset="UTF-8">
@@ -321,6 +321,47 @@ table.manifest-table th{background:#16283D;color:#fff;padding:6px 5px;text-align
 table.manifest-table td{border:1px solid #D8DCE2;padding:6px 5px;text-align:center;word-break:break-word;}
 table.manifest-table tr:nth-child(even) td{background:#FAFBFC;}
 }
+@media(min-width:900px){
+:root{--muted:#4B5563;}
+body{font-size:17.5px;line-height:1.6;}
+.wrap{max-width:1180px;padding:0 28px;}
+header.top{padding:30px 28px 84px;margin-bottom:-64px;}
+header.top h1{font-size:32px;}
+header.top .sub{font-size:16px;}
+#menuBtn{width:42px;height:42px;font-size:21px;top:12px;left:14px;}
+#menuPanel{top:60px;left:14px;min-width:260px;}
+#menuPanel .btn{font-size:16px;padding:10px 14px;}
+.stats{gap:16px;}
+.stat{padding:22px 14px;}
+.stat .num{font-size:27px;}
+.stat .lbl{font-size:15px;margin-top:6px;}
+.tab-btn{font-size:18px;padding:15px 10px;}
+.search{font-size:17px;padding:14px 16px;}
+.btn{font-size:16px;}
+.btn-sm{font-size:15.5px;padding:9px 16px;}
+.customer{padding:6px 8px;}
+.customer-head .info h3{font-size:21px;}
+.customer-head .info .meta{font-size:16px;margin-top:5px;}
+.badge{font-size:14.5px;padding:5px 13px;}
+.num-tag{font-size:15px;}
+.rows{grid-template-columns:repeat(3,1fr);gap:14px 20px;}
+.row-item .k{font-size:14.5px;}
+.row-item .v{font-size:19px;}
+.profit-tag{font-size:16px;}
+.car-top .date{font-size:14px;}
+.notes{font-size:15.5px;}
+.customer-info-grid{grid-template-columns:repeat(3,1fr);}
+.customer-info-grid div{font-size:15.5px;}
+.container-card{padding:14px 20px !important;margin-bottom:12px !important;}
+.container-card .container-head h3{font-size:19.5px !important;}
+.customer-chip{font-size:15px;padding:6px 13px;}
+.vessel-tag,.dest-tag,.ctr-tag{font-size:14px !important;}
+.modal{max-width:680px;padding:28px 28px 32px;}
+.modal h2{font-size:23px;}
+.field label{font-size:15.5px;}
+.field input,.field textarea,.field select{font-size:17px;padding:12px 14px;}
+.empty{font-size:18px;}
+}
 </style>
 </head>
 <body>
@@ -331,6 +372,7 @@ table.manifest-table tr:nth-child(even) td{background:#FAFBFC;}
 <button class="btn btn-ghost btn-sm ownerOnly" id="hideStatsBtn">🙈 إخفاء الأرقام</button>
 <button class="btn btn-ghost btn-sm ownerOnly" id="settingsBtn">⚙ إعدادات المكتب</button>
 <button class="btn btn-ghost btn-sm" id="staffBtn" style="display:none;">👥 المشرفون</button>
+<button class="btn btn-ghost btn-sm ownerOnly" id="logBtn" style="display:none;">📜 سجل المشرفين</button>
 <button class="btn btn-ghost btn-sm ownerOnly" id="exportBtn">⬇ نسخة احتياطية</button>
 <button class="btn btn-ghost btn-sm ownerOnly" id="importBtn">⬆ استيراد نسخة</button>
 <button class="btn btn-ghost btn-sm" id="logoutBtn" style="display:none;">🚪 خروج</button>
@@ -366,7 +408,7 @@ table.manifest-table tr:nth-child(even) td{background:#FAFBFC;}
 </div>
 <div id="printArea"></div>
 <div class="toast" id="toast"></div>
-<script src="cloud.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="cloud.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

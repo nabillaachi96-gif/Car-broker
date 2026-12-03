@@ -165,6 +165,8 @@ function _applyRoleUi(){
   const lo = document.getElementById('logoutBtn'); if(lo){ lo.style.display = ''; lo.onclick = () => { if(confirm('تسجيل الخروج؟')) _doLogout(); }; }
   const sb = document.getElementById('staffBtn');
   if(sb){ sb.style.display = CLOUD.role === 'owner' ? '' : 'none'; sb.onclick = _openStaff; }
+  const lb = document.getElementById('logBtn');
+  if(lb){ lb.style.display = CLOUD.role === 'owner' ? '' : 'none'; lb.onclick = _openLog; }
 }
 
 /* ---------- cloud docs -> in-memory model ---------- */
@@ -228,6 +230,65 @@ function _splitCustomer(c){
   (c.docs || []).forEach(d => { if(d.img) photos[c.id + '__' + d.id] = d.img; });
   return {pub, priv, photos};
 }
+/* ---------- supervisors activity log ---------- */
+function _lg(text){ if(CLOUD.role === 'owner') return; _fire(_db.collection('log').add({t: Date.now(), who: CLOUD.email, text})); }
+function _carLbl(x){ return '«' + ([x.makeType, x.category].filter(Boolean).join(' ') || 'سيارة') + '»'; }
+function _logCustomer(old, nw){
+  const stock = nw.id === 'stock';
+  const nm = stock ? 'المخزون' : '«' + nw.name + '»';
+  const where = stock ? 'المخزون' : 'الزبون ' + nm;
+  if(!old && !stock) _lg('أضاف زبونًا ' + nm);
+  const ocm = new Map(((old && old.cars) || []).map(x => [x.id, x]));
+  (nw.cars || []).forEach(car => {
+    const o = ocm.get(car.id), lbl = _carLbl(car);
+    if(!o){ _lg('أضاف سيارة ' + lbl + ' إلى ' + where); return; }
+    const op = (o.payments && o.payments.customer) || [], np = (car.payments && car.payments.customer) || [];
+    if(np.length > op.length) np.slice(op.length).forEach(p => _lg('سجّل دفعة ' + Number(p.amount).toLocaleString('en-US') + ' دج من الزبون ' + nm + ' (سيارة ' + lbl + ')'));
+    else if(np.length < op.length) _lg('حذف دفعة من الزبون ' + nm + ' (سيارة ' + lbl + ')');
+    if(['makeType','category','customerPriceDZD','includesCustoms','notes'].some(k => (o[k] == null ? '' : o[k]) !== (car[k] == null ? '' : car[k]))) _lg('عدّل بيانات سيارة ' + lbl + ' (' + where + ')');
+  });
+  ocm.forEach((o, id) => { if(!(nw.cars || []).some(x => x.id === id)) _lg('أزال سيارة ' + _carLbl(o) + ' من ' + where); });
+  if(old && !stock){
+    if(['name','location','phone','nin','postalCode','passportCode','email'].some(k => (old[k] || '') !== (nw[k] || ''))) _lg('عدّل بيانات الزبون ' + nm);
+    const od = (old.docs || []).length, nd = (nw.docs || []).length;
+    if(nd > od) _lg('أضاف وثيقة للزبون ' + nm); else if(nd < od) _lg('حذف وثيقة من الزبون ' + nm);
+  }
+}
+function _logContainer(old, nw){
+  const nm = '«' + (nw.number || 'بدون رقم') + '»';
+  if(!old){ _lg('أنشأ حاوية ' + nm); return; }
+  if(['number','vessel','destination','expectedDate','notes','archived'].some(k => (old[k] || '') !== (nw[k] || ''))) _lg('عدّل حاوية ' + nm);
+  const key = r => r.customerId + '|' + r.carId;
+  const ok = new Set((old.carRefs || []).map(key)), nk = new Set((nw.carRefs || []).map(key));
+  let add = 0, del = 0;
+  nk.forEach(x => { if(!ok.has(x)) add++; }); ok.forEach(x => { if(!nk.has(x)) del++; });
+  if(add) _lg('أضاف ' + add + ' سيارة إلى الحاوية ' + nm);
+  if(del) _lg('أزال ' + del + ' سيارة من الحاوية ' + nm);
+}
+function _logHtml(rows){
+  if(!rows.length) return '<p style="color:var(--muted);font-size:14px;">لا توجد نشاطات مسجّلة للمشرفين بعد</p>';
+  return rows.map(r => {
+    const d = new Date(r.t);
+    const when = d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+    return `<div style="padding:9px 0;border-bottom:1px solid var(--border);"><div style="font-size:14.5px;">${escapeHtml(r.text || '')}</div><div style="font-size:12px;color:var(--muted);margin-top:3px;"><span dir="ltr">${escapeHtml(r.who || '')}</span> · <span dir="ltr">${when}</span></div></div>`;
+  }).join('');
+}
+async function _openLog(){
+  openModal('<h2>📜 سجل المشرفين</h2><div id="logBody" style="max-height:60vh;overflow-y:auto;"><p style="color:var(--muted);">جارٍ التحميل...</p></div><div class="modal-actions"><button class="btn btn-danger-ghost btn-block" id="logClear">مسح السجل</button></div>');
+  const body = document.getElementById('logBody');
+  const load = async () => {
+    try{
+      const snap = await _db.collection('log').orderBy('t', 'desc').limit(300).get();
+      const rows = []; snap.forEach(d => rows.push({id: d.id, ...d.data()}));
+      body.innerHTML = _logHtml(rows);
+      document.getElementById('logClear').onclick = async () => {
+        if(!confirm('مسح كل السجل نهائيًا؟')) return;
+        try{ for(const r of rows) await _db.collection('log').doc(r.id).delete(); body.innerHTML = _logHtml([]); }catch(e){ _err(e); }
+      };
+    }catch(e){ body.innerHTML = '<p style="color:var(--coral);">تعذّر تحميل السجل. تأكد أنك نشرت قواعد Firestore الجديدة.</p>'; console.error(e); }
+  };
+  load();
+}
 function _err(e){
   console.error(e);
   if(e && e.code === 'permission-denied') _toast('⚠ ليس لديك صلاحية لهذا الإجراء', 5000);
@@ -244,6 +305,7 @@ CLOUD.saveCustomers = async function(){
     seen.add(c.id);
     const sp = _splitCustomer(c);
     if(_stable(sp.pub) !== _stable(_C.customers.get(c.id))){
+      if(!owner) _logCustomer(_C.customers.get(c.id), sp.pub);
       _fire(_db.collection('customers').doc(c.id).set(sp.pub));
     }
     if(owner && _stable(sp.priv) !== _stable(_C.priv.get(c.id))){
@@ -253,6 +315,7 @@ CLOUD.saveCustomers = async function(){
       const cur = _C.photos.get(key);
       if(cur && cur.img === sp.photos[key]) return;
       if(sp.photos[key].length > 950000){ tooBig = true; return; }
+      if(!owner && c.id !== 'stock') _lg('أضاف أو غيّر صورة/وثيقة للزبون «' + c.name + '»');
       _fire(_db.collection('photos').doc(key).set({customerId: c.id, img: sp.photos[key]}));
     });
     _C.photos.forEach((v, key) => {
@@ -279,7 +342,10 @@ CLOUD.saveContainers = async function(){
     seen.add(k.id);
     const pub = {...k}, priv = {};
     PRIV_CTR_KEYS.forEach(f => { if(pub[f] !== undefined) priv[f] = pub[f]; delete pub[f]; });
-    if(_stable(pub) !== _stable(_C.containers.get(k.id))) _fire(_db.collection('containers').doc(k.id).set(pub));
+    if(_stable(pub) !== _stable(_C.containers.get(k.id))){
+      if(!owner) _logContainer(_C.containers.get(k.id), pub);
+      _fire(_db.collection('containers').doc(k.id).set(pub));
+    }
     if(owner && _stable(priv) !== _stable(_C.privc.get(k.id))) _fire(_db.collection('privc').doc(k.id).set(priv));
   });
   if(owner){

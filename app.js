@@ -1971,5 +1971,5 @@ if(n-last<2000){ last=0; history.go(-2); return; }
 last=n; toast('اضغط مرة أخرى للخروج');
 });
 })();
-window.__appVer = 8;
+window.__appVer = 9;
 window.__p2 = true;
