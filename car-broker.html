@@ -13,7 +13,7 @@ d.innerHTML+= '<div>'+msg+'</div>';
 window.__showErr=show;
 window.addEventListener('error',function(e){ show('⚠ خطأ في التطبيق: '+(e.message||'')+' (سطر '+(e.lineno||'?')+')'); });
 window.addEventListener('unhandledrejection',function(e){ show('⚠ خطأ: '+((e.reason&&e.reason.message)||e.reason)); });
-setTimeout(function(){ var miss=[]; if(!window.__p1) miss.push('cloud.js'); if(!window.__p2) miss.push('app.js'); if(window.__p2 && window.__appVer!==9) show('⚠ ملف app.js قديم (نسخة '+(window.__appVer||'?')+') — ارفع app.js الجديد ثم افتح car-broker.html?v=6'); else if(miss.length) show('⚠ ملف ناقص أو لم يُرفع: '+miss.join(' ، ')+' — ارفعه بجانب car-broker.html بنفس الاسم تمامًا'); else if(!window.__appLoaded && !window.__cloudWait) show('⚠ لم يكتمل تحميل التطبيق. غالبًا ملف ناقص أو تالف عند الرفع — أعد رفعه كاملًا.'); }, 6000);
+setTimeout(function(){ var miss=[]; if(!window.__p1) miss.push('cloud.js'); if(!window.__p2) miss.push('app.js'); if(window.__p2 && window.__appVer!==11) show('⚠ ملف app.js قديم (نسخة '+(window.__appVer||'?')+') — ارفع app.js الجديد ثم افتح car-broker.html?v=6'); else if(miss.length) show('⚠ ملف ناقص أو لم يُرفع: '+miss.join(' ، ')+' — ارفعه بجانب car-broker.html بنفس الاسم تمامًا'); else if(!window.__appLoaded && !window.__cloudWait) show('⚠ لم يكتمل تحميل التطبيق. غالبًا ملف ناقص أو تالف عند الرفع — أعد رفعه كاملًا.'); }, 6000);
 })();
 </script>
 <meta charset="UTF-8">
@@ -68,6 +68,11 @@ margin-bottom:-54px;
 body.sup #menuPanel .ownerOnly{display:none !important;}
 header.top ~ .wrap{position:relative;z-index:1;}
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;}
+header.top .hlogo{height:86px;width:86px;border-radius:50%;border:2.5px solid var(--gold);background:#fff;object-fit:cover;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.25);}
+#mainAddBtn{white-space:nowrap;}
+header.top .sig{position:absolute;left:max(16px,calc(50% - 574px));bottom:66px;font:italic 13px/1 'Segoe Script','Brush Script MT','Lucida Handwriting',cursive;color:#D9B27C;opacity:.9;letter-spacing:.3px;pointer-events:none;direction:ltr;}
+#addSlot .btn{width:100%;margin:0 0 12px;padding:12px;font-size:16px;}
+@media(max-width:480px){header.top h1{font-size:17.5px;white-space:nowrap;}header.top .sub{font-size:11px;}}
 header.top h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.2px;}
 header.top .sub{color:#B9C3CE;font-size:12.5px;margin-top:3px;}
 .stats{
@@ -327,6 +332,8 @@ body{font-size:17.5px;line-height:1.6;}
 .wrap{max-width:1180px;padding:0 28px;}
 header.top{padding:30px 28px 84px;margin-bottom:-64px;}
 header.top h1{font-size:32px;}
+header.top .hlogo{height:104px;width:104px;border-width:3px;}
+header.top .sig{bottom:84px;font-size:15px;}
 header.top .sub{font-size:16px;}
 #menuBtn{width:42px;height:42px;font-size:21px;top:12px;left:14px;}
 #menuPanel{top:60px;left:14px;min-width:260px;}
@@ -377,18 +384,23 @@ header.top .sub{font-size:16px;}
 <button class="btn btn-ghost btn-sm ownerOnly" id="importBtn">⬆ استيراد نسخة</button>
 <button class="btn btn-ghost btn-sm" id="logoutBtn" style="display:none;">🚪 خروج</button>
 </div>
+<span class="sig">Nabil</span>
 <input type="file" id="importFile" accept=".json" style="display:none;">
 <input type="file" id="idPhotoInput" accept="image/*" style="display:none;">
 <div class="wrap">
+<div style="display:flex;align-items:center;gap:12px;">
+<img src="logo-round.png" alt="Auto Moto Nabil" class="hlogo">
 <div>
 <h1>دفتر السيارات</h1>
 <div class="sub">تتبّع الزبائن والشحن والأرباح</div>
+</div>
 </div>
 <button class="btn btn-gold" id="mainAddBtn">+ زبون جديد</button>
 </div>
 </header>
 <div class="wrap">
 <div class="stats ownerOnly" id="stats"></div>
+<div id="addSlot"></div>
 <div style="height:6px"></div>
 <div class="tabbar" id="viewTabs">
 <button class="tab-btn active" data-view="customers">🚗 الزبائن</button>
@@ -408,7 +420,7 @@ header.top .sub{font-size:16px;}
 </div>
 <div id="printArea"></div>
 <div class="toast" id="toast"></div>
-<script src="cloud.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="cloud.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

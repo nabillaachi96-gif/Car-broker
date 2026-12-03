@@ -599,7 +599,7 @@ const html = `
 <div class="doc-topbar"></div>
 <div class="inv-header">
 <div>
-${settings.logo ? `<img src="${settings.logo}"><br>` : ''}
+${true ? `<img src="${settings.logo||'logo.png'}"><br>` : ''}
 <div class="inv-office">${escapeHtml(settings.businessName||'')}</div>
 <div class="inv-tagline">${escapeHtml(settings.tagline||'')}</div>
 </div>
@@ -687,7 +687,7 @@ const html = `
 <div class="doc-topbar"></div>
 <div class="manifest-header">
 <div>
-${settings.logo ? `<img src="${settings.logo}" style="max-width:80px;max-height:64px;"><br>` : ''}
+${true ? `<img src="${settings.logo||'logo.png'}" style="max-width:80px;max-height:64px;"><br>` : ''}
 <div class="manifest-title">Customer Information - معلومات الزبائن</div>
 <div class="inv-tagline">${escapeHtml(settings.businessName||'')}</div>
 </div>
@@ -1971,5 +1971,13 @@ if(n-last<2000){ last=0; history.go(-2); return; }
 last=n; toast('اضغط مرة أخرى للخروج');
 });
 })();
-window.__appVer = 9;
+(function(){
+const btn = document.getElementById('mainAddBtn'), slot = document.getElementById('addSlot'), hw = document.querySelector('header.top .wrap');
+if(!btn || !slot || !hw || !window.matchMedia) return;
+const mq = window.matchMedia('(min-width:900px)');
+const place = () => { const t = mq.matches ? hw : slot; if(btn.parentNode !== t) t.appendChild(btn); };
+place();
+if(mq.addEventListener) mq.addEventListener('change', place); else mq.addListener(place);
+})();
+window.__appVer = 11;
 window.__p2 = true;

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'carbroker-cache-v13';
-const APP_SHELL = ['./car-broker.html', './app.js', './cloud.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'carbroker-cache-v15';
+const APP_SHELL = ['./car-broker.html', './app.js', './cloud.js', './manifest.json', './icon-192.png', './icon-512.png', './logo.png', './logo-round.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
