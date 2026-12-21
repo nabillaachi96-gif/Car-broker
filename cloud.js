@@ -1,5 +1,5 @@
 /* cloud.js — Google sign-in + shared cloud data (Firebase) + roles (owner / supervisor) */
-const CB_OWNER_EMAIL = 'nabillaachi96@gmail.com';
+let CB_OWNER_EMAIL = 'nabillaachi96@gmail.com';
 const CB_FB_VER = '10.12.5';
 const PRIV_CAR_KEYS = ['customsCostActual','carExchangeRate','shippingExchangeRate','carCostActual','shippingCostActual','exchangeRate'];
 const PRIV_CTR_KEYS = ['price','rate','paid','wasPaid'];
@@ -24,6 +24,7 @@ function _toast(m, ms){ try{ showToast(m, ms); }catch(e){ console.log(m); } }
 CLOUD.detect = async function(){
   try{ await _loadScript('firebase-config.js?v=' + Date.now()); }catch(e){}
   const cfg = window.CB_FIREBASE;
+  if(cfg && cfg.ownerEmail) CB_OWNER_EMAIL = String(cfg.ownerEmail).trim().toLowerCase();
   CLOUD.on = !!(cfg && cfg.apiKey && cfg.projectId);
   return CLOUD.on;
 };
@@ -184,7 +185,7 @@ function _rebuild(initial){
       const out = {...car};
       PRIV_CAR_KEYS.forEach(k => { if(p[k] !== undefined) out[k] = p[k]; });
       const pay = car.payments || {}, pp = p.payments || {};
-      out.payments = {customer: pay.customer || [], seller: pp.seller || [], shipper: pp.shipper || [], customs: pp.customs || []};
+      out.payments = {customer: _clone(pay.customer || []), seller: _clone(pp.seller || []), shipper: _clone(pp.shipper || []), customs: _clone(pp.customs || [])};
       return out;
     });
     const idp = _C.photos.get(id + '__id');
