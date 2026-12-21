@@ -395,11 +395,33 @@ const show = (n, unit) => statsHidden ? '••••••' : fmt(n, unit);
 document.getElementById('stats').innerHTML = `
 <div class="stat profit"><div class="num">${show(totalProfit,'دج')}</div><div class="lbl">الفائدة الإجمالية</div></div>
 <div class="stat due-in"><div class="num">${show(totalDueIn,'دج')}</div><div class="lbl">متبقي من الزبائن</div></div>
-<div class="stat due-out"><div class="num">${show(totalDueOutUSD,'$')}</div><div class="lbl">متبقي للموردين</div></div>
+<div class="stat due-out" data-stat="out" style="cursor:pointer;"><div class="num">${show(totalDueOutUSD,'$')}</div><div class="lbl">متبقي للموردين</div></div>
 <div class="stat due-out"><div class="num">${show(totalDueCustomsDZD,'دج')}</div><div class="lbl">متبقي للجمركة</div></div>
 `;
 updateHideStatsBtn();
 }
+function openDueOutDetail(){
+const ctrRows = new Map(), noCtr = [], seller = [];
+customers.forEach(c => { if(c.archived) return; (c.cars||[]).forEach(car => {
+const r = calcCar(car), who = c.isStock ? 'المخزون' : c.name, lbl = stockLabel(car), k = containerForCar(car.id);
+if(round2(r.remainingShipperUSD) !== 0){
+if(k){ const o = ctrRows.get(k.id) || {k, v:0, n:0}; o.v += r.remainingShipperUSD; o.n++; ctrRows.set(k.id, o); }
+else noCtr.push({who, lbl, v:r.remainingShipperUSD});
+}
+if(round2(r.remainingSellerUSD) !== 0) seller.push({who, lbl, v:r.remainingSellerUSD});
+}); });
+const sum = a => a.reduce((t,x)=>t+x.v,0);
+const rowH = (t, sub, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px;"><div>${escapeHtml(t)}<div style="font-size:12px;color:var(--muted);">${escapeHtml(sub||'')}</div></div><b style="white-space:nowrap;color:${v<0?'var(--green)':'var(--coral)'};">${fmt(v,'$')}</b></div>`;
+const secH = (title, arr, rows) => `<div class="section-title">${title} — ${fmt(sum(arr),'$')}</div>` + (rows || '<div style="font-size:13px;color:var(--muted);">لا شيء</div>');
+const ctrArr = [...ctrRows.values()];
+let h = '<h2>تفصيل «متبقي للموردين»</h2><div style="max-height:62vh;overflow-y:auto;">';
+h += secH('🚢 شحن الحاويات', ctrArr, ctrArr.map(o => rowH('حاوية ' + (o.k.number||'بدون رقم'), o.n + ' سيارة' + (o.k.paid ? '' : ' · غير مسدَّدة'), o.v)).join(''));
+h += secH('🚗 شحن سيارات بلا حاوية', noCtr, noCtr.map(o => rowH(o.who, o.lbl, o.v)).join(''));
+h += secH('💵 ثمن السيارات للمورد', seller, seller.map(o => rowH(o.who, o.lbl, o.v)).join(''));
+h += `</div><div style="margin-top:10px;font-weight:700;">المجموع: ${fmt(sum(ctrArr)+sum(noCtr)+sum(seller),'$')}</div>`;
+openModal(h);
+}
+document.getElementById('stats').addEventListener('click', (e) => { if(e.target.closest('[data-stat="out"]')) openDueOutDetail(); });
 function customerTotals(c){
 let dueIn = 0, dueOut = 0, dueCustoms = 0;
 c.cars.forEach(car=>{
@@ -1979,5 +2001,5 @@ const place = () => { const t = mq.matches ? hw : slot; if(btn.parentNode !== t)
 place();
 if(mq.addEventListener) mq.addEventListener('change', place); else mq.addListener(place);
 })();
-window.__appVer = 11;
+window.__appVer = 12;
 window.__p2 = true;
